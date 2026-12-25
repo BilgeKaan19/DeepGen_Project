@@ -30,6 +30,7 @@ import random
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 from tqdm import tqdm
 
 
@@ -76,7 +77,29 @@ parser.add_argument('--resample', choices=['online', 'none'], default='online',
 parser.add_argument('--noise', choices=sorted(STRATEGIES), default='isotropic',
                     help='re-sampling noise/direction strategy (isotropic = original N(0, I))')
 parser.add_argument('--num_workers', type=int, default=8, help='data-loading workers for --dataset')
+parser.add_argument('--noise_maha', type=float, default=None,
+                    help='step length (Mahalanobis distance in W) for idsub/grad (defaults 6 / 4)')
+parser.add_argument('--attr_dirs', type=str, default=os.path.join('results', 'attr_dirs.npz'),
+                    help='yaw/age directions from find_attr_directions.py (for --noise categories)')
+parser.add_argument('--category_weights', type=str, default='general=1,pose=1,age=1',
+                    help='for --noise categories, e.g. general=0.2,pose=0.5,age=0.3')
+parser.add_argument('--w_clamp', choices=['none', 'pca'], default='none',
+                    help='pca: clip re-sampled w back into the training range of W (per-PC 0.1%%/99.9%% quantiles)')
+parser.add_argument('--init_checkpoint', type=str, default=None,
+                    help='start from these student weights (fine-tuning); state_dict or checkpoint_last.pt')
+parser.add_argument('--directions', type=str, default=os.path.join('results', 'latent_analysis', 'directions.npz'),
+                    help='direction bases written by analyze_latent.py (for --noise idsub)')
+parser.add_argument('--gray_prob', type=float, default=0.0,
+                    help='convert this fraction of training faces to grayscale (same image for teacher and student; '
+                         'cached step-1 faces that are converted get a fresh teacher embedding). 0 = original')
+parser.add_argument('--pair_loss', type=float, default=0.0,
+                    help='opt-in relational term: weight of mean (cos_student(i,j) - cos_teacher(i,j))^2 over all pairs of '
+                         'a cached batch; batches are built from whole groups (group.npy). 0 = original MSE only')
+parser.add_argument('--pair_pos_weight', type=float, default=1.0,
+                    help='extra weight of the same-group (same identity) pairs in the relational term')
 args = parser.parse_args()
+if args.pair_loss > 0 and not args.dataset:
+    parser.error('--pair_loss needs a cached --dataset with group.npy')
 if args.resample == 'none' and not args.dataset:
     parser.error('--resample none requires --dataset')
 
@@ -119,6 +142,8 @@ if cached is not None:
     run_name += f'_{os.path.basename(os.path.normpath(args.dataset))}_{args.resample}'
 if args.noise != 'isotropic':
     run_name += f'_{args.noise}'
+    if args.noise_maha:
+        run_name += f'{args.noise_maha:g}'
 results_path = args.results_path or os.path.join('results', run_name)
 os.makedirs(results_path, exist_ok=True)
 log_train = os.path.join(results_path, 'log_train.txt')
@@ -156,6 +181,12 @@ from src.Network import LightNetwork
 model_names = {'TinyFaR_A': 'tinynet_a', 'TinyFaR_B': 'tinynet_b', 'TinyFaR_C': 'tinynet_c'}
 light_model = LightNetwork(model_name=model_names[args.model])
 print('light_model # params', sum(p.numel() for p in light_model.parameters()))
+if args.init_checkpoint:
+    _sd = torch.load(args.init_checkpoint, map_location='cpu')
+    if isinstance(_sd, dict) and 'model' in _sd and 'optimizer' in _sd:
+        _sd = _sd['model']
+    light_model.load_state_dict(_sd, strict=True)
+    print(f'************ NOTE: initialised from {args.init_checkpoint}')
 light_model.to(device)
 
 from src.ArcFace import get_FaceRecognition_transformer
@@ -170,6 +201,10 @@ z_dim_StyleGAN = StyleGAN.z_dim
 #========================================================
 
 #=================== Re-sampling noise strategy ==========
+use_teacher_fp16 = args.teacher_fp16 and device.type == 'cuda'
+if use_teacher_fp16:
+    print('************ NOTE: teacher runs in fp16 autocast')
+
 from src.sampling import make_strategy, load_w_stats
 noise_ctx = {'device': device, 'w_dim': StyleGAN.w_dim}
 if STRATEGIES[args.noise].needs_w_stats:
@@ -178,6 +213,40 @@ if STRATEGIES[args.noise].needs_w_stats:
     else:
         from src.stylegan_utils import compute_w_stats
         noise_ctx['w_mean'], noise_ctx['w_cov'] = compute_w_stats(StyleGAN_mapping, z_dim_StyleGAN, device)
+noise_ctx['noise_maha'] = args.noise_maha
+if getattr(STRATEGIES[args.noise], 'needs_directions', False):
+    if not os.path.isfile(args.directions):
+        sys.exit(f'{args.directions} not found -- run analyze_latent.py first')
+    noise_ctx['directions'] = args.directions
+if getattr(STRATEGIES[args.noise], 'needs_attr_dirs', False):
+    if not os.path.isfile(args.attr_dirs):
+        sys.exit(f'{args.attr_dirs} not found -- run find_attr_directions.py first')
+    noise_ctx['attr_dirs'] = args.attr_dirs
+    noise_ctx['category_weights'] = {k: float(v) for k, v in (kv.split('=') for kv in args.category_weights.split(','))}
+    print(f'************ NOTE: category weights = {noise_ctx["category_weights"]}')
+w_clamp = None
+if args.w_clamp == 'pca':
+    from src.stylegan_utils import WRangeClamp
+    w_clamp = WRangeClamp(StyleGAN_mapping, z_dim_StyleGAN, device)
+    print('************ NOTE: re-sampled w are clipped to the training range of W')
+if getattr(STRATEGIES[args.noise], 'needs_loss_grad', False):
+    def loss_grad(w_):
+        # d(student-teacher MSE)/dw for each sample (w shared by all style layers); student in eval mode
+        was_training = light_model.training
+        light_model.eval()
+        from src.Crop import Crop_and_resize
+        grads = []
+        for wc in w_.detach().split(32):     # chunks: backward through StyleGAN is memory-hungry
+            wc = wc.requires_grad_(True)
+            img = StyleGAN_synthesis(wc.unsqueeze(1).repeat([1, StyleGAN.num_ws, 1]))
+            img = Crop_and_resize((torch.clamp(img, min=-1, max=1) + 1) / 2.0)
+            with torch.autocast('cuda', dtype=torch.float16, enabled=use_teacher_fp16):
+                emb_t = large_model.transform(img * 255.)
+            loss = ((light_model((img - 0.5) / 0.5) - emb_t.float()) ** 2).sum()
+            grads.append(torch.autograd.grad(loss, wc)[0].detach())
+        light_model.train(was_training)
+        return torch.cat(grads)
+    noise_ctx['loss_grad'] = loss_grad
 resample_noise = make_strategy(args.noise, noise_ctx)
 if args.noise != 'isotropic':
     print(f'************ NOTE: re-sampling noise strategy = {args.noise}')
@@ -185,6 +254,7 @@ if args.noise != 'isotropic':
 
 #=================== Loss ===============================
 MSELoss = torch.nn.MSELoss(reduction='mean')
+pair_stats = [torch.zeros(()), torch.zeros(())]   # last (all-pairs, same-group) relational terms, for the log
 CosSim = torch.nn.CosineSimilarity()
 #========================================================
 
@@ -195,9 +265,6 @@ scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=10, gamma=0.5)
 #========================================================
 
 
-use_teacher_fp16 = args.teacher_fp16 and device.type == 'cuda'
-if use_teacher_fp16:
-    print('************ NOTE: teacher runs in fp16 autocast')
 
 #=================== helpers (same ops as the original inline code) ====
 @torch.no_grad()
@@ -212,6 +279,18 @@ def synthesize(w):
     return _synthesize(StyleGAN_synthesis, w)
 
 
+_LUMA = torch.tensor([0.299, 0.587, 0.114]).view(1, 3, 1, 1)
+
+
+def maybe_gray(img):
+    # opt-in augmentation; with --gray_prob 0 nothing is drawn from the RNG (original behaviour)
+    if args.gray_prob <= 0:
+        return img, None
+    mask = torch.rand(img.shape[0], device=img.device) < args.gray_prob
+    y = (img * _LUMA.to(img)).sum(1, keepdim=True).expand_as(img)
+    return torch.where(mask.view(-1, 1, 1, 1), y, img), mask
+
+
 def embeddings(img):
     emb_light = light_model((img - 0.5) / 0.5)
     with torch.no_grad(), torch.autocast('cuda', dtype=torch.float16, enabled=use_teacher_fp16):
@@ -220,6 +299,7 @@ def embeddings(img):
 
 
 def train_step(img):
+    img, _ = maybe_gray(img)
     emb_light, emb_large = embeddings(img)
     MSE = MSELoss(emb_light, emb_large)
     loss = MSE
@@ -229,10 +309,29 @@ def train_step(img):
     return loss, emb_light.detach(), emb_large
 
 
-def train_step_cached(img, emb_large):
+def pair_loss(emb_light, emb_large, group):
+    # relational distillation: match the student's pairwise cosine similarities to the teacher's
+    s = F.normalize(emb_light, dim=1); t = F.normalize(emb_large, dim=1)
+    d2 = (s @ s.T - t @ t.T) ** 2
+    off = ~torch.eye(len(s), dtype=torch.bool, device=s.device)
+    pos = (group[:, None] == group[None, :]) & off
+    l_all = d2[off].mean()
+    l_pos = d2[pos].mean() if pos.any() else d2.new_zeros(())
+    return l_all + args.pair_pos_weight * l_pos, l_all.detach(), l_pos.detach()
+
+
+def train_step_cached(img, emb_large, group=None):
     # same as train_step, but with the teacher embedding read from the cached dataset
+    img, mask = maybe_gray(img)
+    if mask is not None and mask.any():
+        with torch.no_grad(), torch.autocast('cuda', dtype=torch.float16, enabled=use_teacher_fp16):
+            emb_large = emb_large.clone()
+            emb_large[mask] = large_model.transform(img[mask] * 255.).float()
     emb_light = light_model((img - 0.5) / 0.5)
     loss = MSELoss(emb_light, emb_large)
+    if group is not None:
+        l_pair, pair_stats[0], pair_stats[1] = pair_loss(emb_light, emb_large, group)
+        loss = loss + args.pair_loss * l_pair
     optimizer.zero_grad()
     loss.backward()
     optimizer.step()
@@ -246,6 +345,8 @@ def resample_w(w, emb_light, emb_large):
     coef = (cos_sim + 1)/2.0
     w_ = w[:, 0, :]
     w_ = w_ + coef.unsqueeze(1) * resampling_coef * resample_noise(w_)   # isotropic: torch.randn(batch, w_dim) as originally
+    if w_clamp is not None:
+        w_ = w_clamp(w_)
     return w_.unsqueeze(1).repeat([1, StyleGAN.num_ws, 1])
 
 
@@ -266,14 +367,17 @@ def train_iterations_online(epoch):
 
 def train_iterations_cached(epoch):
     # step 1 from the cached dataset; step 2 online (hybrid) or skipped (static)
-    loader = cached.loader(batch_size, epoch, args.seed, num_workers=args.num_workers)
-    for itr, (w, img_u8, emb_t) in enumerate(loader):
+    grouped = args.pair_loss > 0
+    loader = cached.loader(batch_size, epoch, args.seed, num_workers=args.num_workers, grouped=grouped)
+    for itr, batch in enumerate(loader):
         if itr >= iterations_per_epoch_train:
             break
+        w, img_u8, emb_t = batch[:3]
+        group = batch[3].to(device, non_blocking=True) if grouped else None
         w = w.to(device, non_blocking=True)
         img = img_u8.to(device, non_blocking=True).float() / 255.
         emb_large = emb_t.to(device, non_blocking=True)
-        loss, emb_light, emb_large = train_step_cached(img, emb_large)
+        loss, emb_light, emb_large = train_step_cached(img, emb_large, group)
 
         if args.resample == 'online':
             w = resample_w(w.unsqueeze(1).repeat([1, StyleGAN.num_ws, 1]), emb_light, emb_large)
@@ -330,7 +434,14 @@ for epoch in tqdm(range(start_epoch, num_epochs), initial=start_epoch, total=num
     for itr, loss, emb_light, emb_large in train_iterations(epoch):
         if itr % 500 == 0:
             cos = CosSim(emb_light, emb_large).mean().item()
-            log('epoch = ' + str(epoch) + ', iteration = ' + str(itr) + ', loss = ' + str(loss.item()) + ', cos = ' + str(cos))
+            msg = 'epoch = ' + str(epoch) + ', iteration = ' + str(itr) + ', loss = ' + str(loss.item()) + ', cos = ' + str(cos)
+            if args.pair_loss > 0:
+                msg += f', pair_all = {pair_stats[0].item():.5f}, pair_pos = {pair_stats[1].item():.5f}'
+            if w_clamp is not None:
+                msg += f', clipped = {w_clamp.last_frac:.3f}'
+            if getattr(resample_noise, 'last_counts', None) is not None:
+                msg += f', categories = {resample_noise.last_counts}'
+            log(msg)
 
     light_model.eval()
 

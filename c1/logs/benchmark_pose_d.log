@@ -1,0 +1,100 @@
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+loading bin 12000
+loading bin 13000
+torch.Size([14000, 3, 112, 112])
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+light_model # params 5562844
+Loaded model, starting verification....
+testing verification..
+(12000, 512)
+infer time 58.69874800000007
+INFO:root:[lfw][1000]XNorm: 17.428413
+INFO:root:[lfw][1000]Accuracy-Flip: 0.99483+-0.00376
+INFO:root:[lfw][1000]Accuracy-Highest: 0.99483
+testing verification..
+(12000, 512)
+infer time 49.4737500000001
+INFO:root:[calfw][1000]XNorm: 17.302412
+INFO:root:[calfw][1000]Accuracy-Flip: 0.94583+-0.00978
+INFO:root:[calfw][1000]Accuracy-Highest: 0.94583
+testing verification..
+(12000, 512)
+infer time 49.59954599999998
+INFO:root:[cplfw][1000]XNorm: 16.280159
+INFO:root:[cplfw][1000]Accuracy-Flip: 0.87600+-0.01805
+INFO:root:[cplfw][1000]Accuracy-Highest: 0.87600
+testing verification..
+(14000, 512)
+infer time 58.545391000000066
+INFO:root:[cfp_fp][1000]XNorm: 16.188174
+INFO:root:[cfp_fp][1000]Accuracy-Flip: 0.92671+-0.01194
+INFO:root:[cfp_fp][1000]Accuracy-Highest: 0.92671
+testing verification..
+(12000, 512)
+infer time 47.80813000000001
+INFO:root:[agedb_30][1000]XNorm: 17.688460
+INFO:root:[agedb_30][1000]Accuracy-Flip: 0.95050+-0.01000
+INFO:root:[agedb_30][1000]Accuracy-Highest: 0.95050
+[rank0]:[W1125 12:40:58.833426123 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

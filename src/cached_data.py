@@ -20,10 +20,20 @@ class CachedDataset:
         self.n = self.meta['n']
         self.w_stats_path = os.path.join(root, 'w_stats.npz')
 
-    def loader(self, batch_size, epoch, seed, num_workers=8):
-        """One pass over the data in a random order (fixed by seed and epoch); last partial batch dropped."""
-        perm = np.random.RandomState((seed * 1_000_003 + epoch) % 2**32).permutation(self.n)
-        ds = _EpochBatches(self.root, perm, batch_size)
+    def loader(self, batch_size, epoch, seed, num_workers=8, grouped=False):
+        """One pass over the data in a random order (fixed by seed and epoch); last partial batch dropped.
+        grouped=True (opt-in, needs group.npy from make_groups.py): the order shuffles whole groups (e.g. the views or
+        ages of one identity), so a group's images land in the same batch, and each batch also returns the group ids."""
+        rs = np.random.RandomState((seed * 1_000_003 + epoch) % 2**32)
+        group = None
+        if grouped:
+            group = np.load(os.path.join(self.root, 'group.npy'))
+            order = np.argsort(group, kind='stable'); bounds = np.flatnonzero(np.diff(group[order])) + 1
+            members = np.split(order, bounds)
+            perm = np.concatenate([members[k] for k in rs.permutation(len(members))])
+        else:
+            perm = rs.permutation(self.n)
+        ds = _EpochBatches(self.root, perm, batch_size, group)
         return torch.utils.data.DataLoader(ds, batch_size=None, shuffle=False, num_workers=num_workers,
                                            pin_memory=True, prefetch_factor=4 if num_workers else 2)
 
@@ -32,8 +42,8 @@ class CachedDataset:
 
 
 class _EpochBatches(torch.utils.data.Dataset):
-    def __init__(self, root, perm, batch_size):
-        self.root, self.perm, self.B = root, perm, batch_size
+    def __init__(self, root, perm, batch_size, group=None):
+        self.root, self.perm, self.B, self.group = root, perm, batch_size, group
         self._mm = None
 
     def __len__(self):
@@ -48,6 +58,7 @@ class _EpochBatches(torch.utils.data.Dataset):
     def __getitem__(self, i):
         W, IMG, EMB = self._open()
         idx = np.sort(self.perm[i * self.B:(i + 1) * self.B])   # sorted -> sequential-ish disk reads
-        return (torch.from_numpy(np.ascontiguousarray(W[idx])),
-                torch.from_numpy(np.ascontiguousarray(IMG[idx])),
-                torch.from_numpy(np.ascontiguousarray(EMB[idx])))
+        out = (torch.from_numpy(np.ascontiguousarray(W[idx])),
+               torch.from_numpy(np.ascontiguousarray(IMG[idx])),
+               torch.from_numpy(np.ascontiguousarray(EMB[idx])))
+        return out if self.group is None else out + (torch.from_numpy(self.group[idx]),)

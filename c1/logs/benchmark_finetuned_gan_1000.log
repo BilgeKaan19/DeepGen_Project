@@ -1,0 +1,117 @@
+===== Evaluating lfw =====
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+light_model # params 5562844
+Loaded model, starting verification....
+testing verification..
+(12000, 512)
+infer time 62.29424599999986
+INFO:root:[lfw][1000]XNorm: 17.250952
+INFO:root:[lfw][1000]Accuracy-Flip: 0.99517+-0.00369
+INFO:root:[lfw][1000]Accuracy-Highest: 0.99517
+[rank0]:[W1224 11:57:45.744239925 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+===== Evaluating calfw =====
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+light_model # params 5562844
+Loaded model, starting verification....
+testing verification..
+(12000, 512)
+infer time 57.77056800000003
+INFO:root:[calfw][1000]XNorm: 17.075260
+INFO:root:[calfw][1000]Accuracy-Flip: 0.94200+-0.01016
+INFO:root:[calfw][1000]Accuracy-Highest: 0.94200
+[rank0]:[W1224 11:58:53.763497227 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+===== Evaluating cplfw =====
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+light_model # params 5562844
+Loaded model, starting verification....
+testing verification..
+(12000, 512)
+infer time 58.547445999999894
+INFO:root:[cplfw][1000]XNorm: 16.611367
+INFO:root:[cplfw][1000]Accuracy-Flip: 0.89533+-0.01894
+INFO:root:[cplfw][1000]Accuracy-Highest: 0.89533
+[rank0]:[W1224 12:00:02.756865659 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+===== Evaluating cfp_fp =====
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+loading bin 12000
+loading bin 13000
+torch.Size([14000, 3, 112, 112])
+light_model # params 5562844
+Loaded model, starting verification....
+testing verification..
+(14000, 512)
+infer time 70.94577999999998
+INFO:root:[cfp_fp][1000]XNorm: 16.339843
+INFO:root:[cfp_fp][1000]Accuracy-Flip: 0.94329+-0.01294
+INFO:root:[cfp_fp][1000]Accuracy-Highest: 0.94329
+[rank0]:[W1224 12:01:24.348162378 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+===== Evaluating agedb_30 =====
+loading bin 0
+loading bin 1000
+loading bin 2000
+loading bin 3000
+loading bin 4000
+loading bin 5000
+loading bin 6000
+loading bin 7000
+loading bin 8000
+loading bin 9000
+loading bin 10000
+loading bin 11000
+torch.Size([12000, 3, 112, 112])
+light_model # params 5562844
+Loaded model, starting verification....
+testing verification..
+(12000, 512)
+infer time 61.37154799999993
+INFO:root:[agedb_30][1000]XNorm: 17.457991
+INFO:root:[agedb_30][1000]Accuracy-Flip: 0.93750+-0.01232
+INFO:root:[agedb_30][1000]Accuracy-Highest: 0.93750
+[rank0]:[W1224 12:02:36.783198904 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

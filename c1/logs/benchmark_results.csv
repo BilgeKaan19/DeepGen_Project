@@ -1,0 +1,5 @@
+Method,LFW,CALFW,CPLFW,CFP-FP,AgeDB-30,Mean accuracy (%)
+Reproduced baseline,99.400,94.383,86.533,91.600,94.983,93.380
+Fixed pose sampling (B),99.467,94.833,87.700,92.543,94.883,93.885
+Adaptive sampling (D),99.483,94.583,87.600,92.671,95.050,93.877
+Fine-tuned StyleGAN2,99.517,94.200,89.533,94.329,93.750,94.266

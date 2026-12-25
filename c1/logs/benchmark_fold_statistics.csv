@@ -1,0 +1,16 @@
+Method,Benchmark,Accuracy (%),Reported fold SD (pp)
+Fixed pose sampling (B),lfw,99.467,0.245
+Fixed pose sampling (B),calfw,94.833,1.118
+Fixed pose sampling (B),cplfw,87.7,1.807
+Fixed pose sampling (B),cfp_fp,92.54299999999999,0.9809999999999999
+Fixed pose sampling (B),agedb_30,94.883,1.379
+Adaptive sampling (D),lfw,99.483,0.376
+Adaptive sampling (D),calfw,94.583,0.9780000000000001
+Adaptive sampling (D),cplfw,87.6,1.805
+Adaptive sampling (D),cfp_fp,92.671,1.194
+Adaptive sampling (D),agedb_30,95.05,1.0
+Fine-tuned StyleGAN2,lfw,99.517,0.369
+Fine-tuned StyleGAN2,calfw,94.19999999999999,1.016
+Fine-tuned StyleGAN2,cplfw,89.533,1.894
+Fine-tuned StyleGAN2,cfp_fp,94.329,1.294
+Fine-tuned StyleGAN2,agedb_30,93.75,1.232

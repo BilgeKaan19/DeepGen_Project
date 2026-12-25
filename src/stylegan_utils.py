@@ -56,3 +56,37 @@ def compute_w_stats(mapping, z_dim, device, n=100_000, seed=0, batch=10_000):
     mean = W.mean(0)
     cov = torch.cov(W.T)
     return mean.cpu().numpy(), cov.cpu().numpy()
+
+
+@torch.no_grad()
+def compute_w_range(mapping, z_dim, device, n=100_000, q=0.001, seed=1, batch=10_000):
+    """Range of W that StyleGAN was trained on (W = mapping(z), z ~ N(0, I), psi = 1), as per-PC
+    quantile bounds: returns mean (512,), PCA basis U (512, 512, columns), lo/hi (512,) in PCA coords."""
+    g = torch.Generator(device=device).manual_seed(seed)
+    ws = []
+    for s in range(0, n, batch):
+        z = torch.randn(min(batch, n - s), z_dim, device=device, generator=g)
+        ws.append(mapping(z=z, c=None, truncation_psi=1.0)[:, 0].double())
+    W = torch.cat(ws)
+    mean = W.mean(0)
+    _, U = torch.linalg.eigh(torch.cov(W.T))
+    U = U.flip(1)
+    C = (W - mean) @ U
+    lo = torch.quantile(C, q, dim=0)
+    hi = torch.quantile(C, 1 - q, dim=0)
+    return mean.float(), U.float(), lo.float(), hi.float()
+
+
+class WRangeClamp:
+    """Project w back into the training range of W: clip each PCA coordinate to its [q, 1-q] quantiles.
+    Points already inside the range are returned unchanged."""
+
+    def __init__(self, mapping, z_dim, device, q=0.001):
+        self.mean, self.U, self.lo, self.hi = compute_w_range(mapping, z_dim, device, q=q)
+        self.last_frac = 0.0     # fraction of PCA coordinates clipped in the last call
+
+    def __call__(self, w):
+        c = (w - self.mean) @ self.U
+        cc = torch.maximum(torch.minimum(c, self.hi), self.lo)
+        self.last_frac = float((cc != c).float().mean())
+        return self.mean + (w - self.mean) + (cc - c) @ self.U.T

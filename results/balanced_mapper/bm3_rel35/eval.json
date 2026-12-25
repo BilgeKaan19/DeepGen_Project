@@ -1,0 +1,35 @@
+{
+ "original": {
+  "d_real": -2.165,
+  "d_p10": -2.862,
+  "pair_cos_T": 0.0266,
+  "w_maha_p90": 1.38,
+  "w_maha_thr": 1.87,
+  "absyaw>30": 0.045,
+  "age>60": 0.065,
+  "age<20": 0.122,
+  "age2>60": 0.078,
+  "age2<20": 0.115
+ },
+ "balanced": {
+  "d_real": -2.023,
+  "d_p10": -2.835,
+  "pair_cos_T": 0.0181,
+  "w_maha_p90": 1.79,
+  "w_maha_thr": 1.87,
+  "col_shift": 3.23,
+  "mouth_open_delta": 0.029,
+  "teeth_delta": -0.022,
+  "mouth_delta": -0.002,
+  "mouth_open_frac": 0.022,
+  "absyaw>30": 0.355,
+  "age>60": 0.205,
+  "age<20": 0.062,
+  "age2>60": 0.192,
+  "age2<20": 0.047,
+  "yaw_mae": 3.5,
+  "age_mae": 4.5,
+  "age2_mae": 6.2,
+  "id_T_src": 0.332
+ }
+}

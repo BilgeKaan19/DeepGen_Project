@@ -1,0 +1,50 @@
+{
+ "base (yaw-orth)": {
+  "id_at_-15y": 0.393,
+  "id_at_+10y": 0.525,
+  "id_at_+20y": 0.152,
+  "id_at_+25y": 0.054,
+  "max_dage": 27.1,
+  "min_dage": -21.3
+ },
+ "orth all attrs": {
+  "id_at_-15y": 0.187,
+  "id_at_+10y": 0.631,
+  "id_at_+20y": 0.261,
+  "id_at_+25y": 0.061,
+  "max_dage": 26.6,
+  "min_dage": -15.1
+ },
+ "orth, keep bald": {
+  "id_at_-15y": 0.266,
+  "id_at_+10y": 0.642,
+  "id_at_+20y": 0.273,
+  "id_at_+25y": 0.127,
+  "max_dage": 27.9,
+  "min_dage": -16.9
+ },
+ "orth, layers 4-13": {
+  "id_at_-15y": NaN,
+  "id_at_+10y": 0.698,
+  "id_at_+20y": 0.305,
+  "id_at_+25y": 0.121,
+  "max_dage": 25.9,
+  "min_dage": -11.7
+ },
+ "orth, layers 6-13": {
+  "id_at_-15y": NaN,
+  "id_at_+10y": 0.688,
+  "id_at_+20y": 0.308,
+  "id_at_+25y": NaN,
+  "max_dage": 21.0,
+  "min_dage": -7.1
+ },
+ "orth, layers 4-9": {
+  "id_at_-15y": NaN,
+  "id_at_+10y": 0.696,
+  "id_at_+20y": 0.309,
+  "id_at_+25y": 0.122,
+  "max_dage": 25.9,
+  "min_dage": -11.8
+ }
+}
