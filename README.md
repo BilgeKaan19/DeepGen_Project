@@ -65,3 +65,21 @@ python download_benchmarks.py
 
 ## Licence and sources
 SynthDistill and this extension: see `LICENSE`. `src/iresnet.py` is from pytorch-insightface (MIT). StyleGAN, EG3D, DiscoFaceGAN, SDXL, FFHQ and LPFF have their own licences.
+
+## Protocol D — Pose-Aware Sampling and Generator Rebalancing
+
+The [Protocol D implementation](protocol_d/README.md) contains
+our full-budget SynthDistill experiments:
+
+- Baseline reproduction.
+- Fixed-rate pose-aware latent sampling.
+- Adaptive pose-aware sampling.
+- Joint yaw-age dataset rebalancing and StyleGAN2 fine-tuning.
+- Student distillation and benchmark evaluation.
+
+Our re-balanced generator improves CPLFW accuracy from 86.53%
+to 89.53% and CFP-FP accuracy from 91.60% to 94.33%.
+
+Training scripts, cached pose sampling inputs, fine-tuning
+configurations and reproduction instructions are available
+in the `protocol_d/` directory.
