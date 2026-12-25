@@ -69,7 +69,7 @@ SynthDistill and this extension: see `LICENSE`. `src/iresnet.py` is from pytorch
 ## Protocol D — Pose-Aware Sampling and Generator Rebalancing
 
 The [Protocol D implementation](protocol_d/README.md) contains
-our full-budget SynthDistill experiments:
+our SynthDistill experiments:
 
 - Baseline reproduction.
 - Fixed-rate pose-aware latent sampling.
